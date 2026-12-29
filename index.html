@@ -31,7 +31,48 @@ button{background:#0a7cff;color:#fff;border:0}
 #msg{margin:0;padding:4px 16px;color:#c00}
 </style>
 </head>
-<body>
+<div id="in-box" hidden style="position:fixed;top:8px;left:8px;right:8px;background:#222;color:#fff;padding:14px;border-radius:16px;text-align:center;z-index:9">
+  <b id="in-name"></b>
+  <div style="display:flex;gap:10px;margin-top:8px">
+    <button id="in-no" style="background:#e53935">✖ কাটুন</button>
+    <button id="in-yes" style="background:#2e9e44">📞 ধরুন</button>
+  </div>
+</div>
+<script type="module">
+import { getApp } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-app.js";
+import { getAuth, onAuthStateChanged } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-auth.js";
+import { getFirestore, doc, getDoc, deleteDoc, onSnapshot } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js";
+
+const $ = id => document.getElementById(id);
+const db = getFirestore(getApp());
+let stop, timer, ref, caller;
+
+$("in-yes").onclick = () => location.href = "call.html?accept=1";
+$("in-no").onclick = () => { $("in-box").hidden = true; deleteDoc(ref).catch(() => {}); };
+
+onAuthStateChanged(getAuth(getApp()), u => {
+  stop?.();
+  stop = null;
+  clearTimeout(timer);
+  $("in-box").hidden = true;
+  if (!u?.emailVerified) return;
+  ref = doc(db, "calls", u.email);
+  stop = onSnapshot(ref, s => {
+    clearTimeout(timer);
+    const d = s.data({ serverTimestamps: "estimate" });
+    const left = d && !d.answer ? 45000 - (Date.now() - d.time.toMillis()) : 0;
+    $("in-box").hidden = left <= 0;
+    if (left <= 0) return;
+    const from = caller = d.from;
+    $("in-name").textContent = from;
+    getDoc(doc(db, "profiles", from)).then(p => {
+      if (caller === from && p.data()?.name) $("in-name").textContent = p.data().name;
+    }).catch(() => {});
+    timer = setTimeout(() => $("in-box").hidden = true, left);
+  });
+});
+</script>
+  <body>
 <header><b>Torix</b><a href="call.html" style="color:#fff;font-size:24px;text-decoration:none">📞</a><style>
 .story{position:relative;width:52px;height:52px;border-radius:50%;overflow:hidden;display:grid;place-items:center;flex-shrink:0;text-decoration:none}
 .story::before{content:"";position:absolute;inset:0;background:conic-gradient(#ffd600,#ff0069,#7638fa,#ffd600);animation:spin 2s linear infinite}
