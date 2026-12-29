@@ -32,7 +32,13 @@ button{background:#0a7cff;color:#fff;border:0}
 </style>
 </head>
 <body>
-<header><b>Torix</b><button id="edit" hidden>প্রোফাইল</button><button id="logout" hidden>লগআউট</button></header>
+<header><b>Torix</b><style>
+.story{position:relative;width:52px;height:52px;border-radius:50%;overflow:hidden;display:grid;place-items:center;flex-shrink:0;text-decoration:none}
+.story::before{content:"";position:absolute;inset:0;background:conic-gradient(#ffd600,#ff0069,#7638fa,#ffd600);animation:spin 2s linear infinite}
+.story span{position:relative;width:44px;height:44px;border-radius:50%;background:#fff;color:#111;font-size:11px;display:grid;place-items:center}
+@keyframes spin{to{transform:rotate(360deg)}}
+</style>
+<a class="story" href="story.html"><span>স্টোরি</span></a><button id="edit" hidden>প্রোফাইল</button><button id="logout" hidden>লগআউট</button></header>
 <div id="form" class="box">
   <input id="email" type="email" placeholder="ইমেইল">
   <input id="pass" type="password" placeholder="পাসওয়ার্ড">
