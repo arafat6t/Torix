@@ -9,29 +9,40 @@
 body{font-family:sans-serif;max-width:420px;margin:auto;padding:16px}
 input,button{width:100%;box-sizing:border-box;padding:12px;margin:6px 0;font-size:16px;border-radius:22px;border:1px solid #ccd}
 button{background:#0a7cff;color:#fff;border:0}
-#end{background:#e53935}
+.row{display:flex;gap:8px}
+.red{background:#e53935}
+.green{background:#2e9e44}
+#ring{background:#222;color:#fff;padding:12px;border-radius:14px;text-align:center}
 video{width:100%;background:#000;border-radius:12px}
 #local{width:35%}
 </style>
 </head>
 <body>
+<div id="ring" hidden>
+  <h3 id="who"></h3>
+  <div class="row">
+    <button id="reject" class="red">✖ কাটুন</button>
+    <button id="accept" class="green">📞 ধরুন</button>
+  </div>
+</div>
 <a href="./">← চ্যাটে ফিরুন</a>
 <h2>কল</h2>
 <input id="friend" type="email" placeholder="বন্ধুর ইমেইল">
 <button id="audio">📞 অডিও কল</button>
 <button id="video">🎥 ভিডিও কল</button>
-<div id="ring" hidden>
-  <h3 id="who"></h3>
-  <button id="accept">ধরুন</button>
-</div>
-<button id="end" hidden>কল কাটুন</button>
 <p id="msg"></p>
 <video id="remote" autoplay playsinline></video>
 <video id="local" autoplay playsinline muted></video>
+<div id="tools" class="row" hidden>
+  <button id="mute">🎤 Mute</button>
+  <button id="flip">🔄 ক্যামেরা</button>
+  <button id="cam">📷 ভিডিও বন্ধ</button>
+</div>
+<button id="end" class="red" hidden>কল কাটুন</button>
 <script type="module">
 import { initializeApp } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-app.js";
 import { getAuth, onAuthStateChanged } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-auth.js";
-import { getFirestore, doc, setDoc, updateDoc, deleteDoc, onSnapshot, serverTimestamp }
+import { getFirestore, doc, getDoc, setDoc, updateDoc, deleteDoc, onSnapshot, serverTimestamp }
   from "https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js";
 
 const app = initializeApp({
@@ -43,7 +54,8 @@ const app = initializeApp({
 const auth = getAuth(app), db = getFirestore(app);
 const $ = id => document.getElementById(id);
 const say = t => $("msg").textContent = t;
-let me, pc, stream, ref, unsub, incoming, n = 0, busy = false;
+let me, pc, stream, ref, unsub, incoming, facing = "user", n = 0, busy = false;
+let auto = new URLSearchParams(location.search).has("accept");
 
 function end(remove = true) {
   n++;
@@ -54,20 +66,25 @@ function end(remove = true) {
   pc = stream = ref = unsub = incoming = null;
   busy = false;
   $("remote").srcObject = $("local").srcObject = null;
-  $("end").hidden = $("ring").hidden = true;
+  $("end").hidden = $("tools").hidden = $("ring").hidden = true;
   say("কল শেষ");
 }
 
 async function setup(video) {
   busy = true;
+  facing = "user";
   const my = ++n;
   $("end").hidden = false;
   $("ring").hidden = true;
   say("সংযোগ হচ্ছে...");
-  const s = await navigator.mediaDevices.getUserMedia({ audio: true, video });
+  const s = await navigator.mediaDevices.getUserMedia({ audio: true, video: video && { facingMode: facing } });
   if (my !== n) { s.getTracks().forEach(t => t.stop()); return null; }
   stream = s;
   $("local").srcObject = s;
+  $("tools").hidden = false;
+  $("flip").hidden = $("cam").hidden = !video;
+  $("mute").textContent = "🎤 Mute";
+  $("cam").textContent = "📷 ভিডিও বন্ধ";
   pc = new RTCPeerConnection({ iceServers: [{ urls: "stun:stun.l.google.com:19302" }] });
   s.getTracks().forEach(t => pc.addTrack(t, s));
   pc.ontrack = e => $("remote").srcObject = e.streams[0];
@@ -109,11 +126,11 @@ async function call(video) {
     }, 45000);
   } catch (e) {
     end(false);
-    say(e.code === "permission-denied" ? "বন্ধু এখন ব্যস্ত, বা Rules ঠিক নেই" : "সমস্যা: " + e.message);
+    say(e.code === "permission-denied" ? "বন্ধু এখন ব্যস্ত" : "সমস্যা: " + e.message);
   }
 }
 
-$("accept").onclick = async () => {
+async function accept() {
   const d = incoming;
   if (!d || busy) return;
   try {
@@ -126,11 +143,52 @@ $("accept").onclick = async () => {
     if (my !== n) return;
     await updateDoc(ref, { answer: pc.localDescription.sdp });
   } catch (e) { end(); say("সমস্যা: " + e.message); }
+}
+
+const open = mode => navigator.mediaDevices.getUserMedia({ video: { facingMode: mode } });
+
+$("flip").onclick = async () => {
+  const my = n, old = stream?.getVideoTracks()[0];
+  if (!old) return;
+  $("flip").disabled = true;
+  old.stop();
+  let next = facing === "user" ? "environment" : "user", s;
+  try { s = await open({ exact: next }); }
+  catch { next = facing; s = await open(next).catch(() => null); say("অন্য ক্যামেরা পাওয়া যায়নি"); }
+  $("flip").disabled = false;
+  if (!s) return;
+  const track = s.getVideoTracks()[0];
+  if (my !== n) return track.stop();
+  facing = next;
+  track.enabled = old.enabled;
+  await pc.getSenders().find(x => x.track?.kind === "video")?.replaceTrack(track);
+  stream.removeTrack(old);
+  stream.addTrack(track);
+  $("local").srcObject = stream;
+};
+
+$("mute").onclick = () => {
+  const t = stream?.getAudioTracks()[0];
+  if (!t) return;
+  t.enabled = !t.enabled;
+  $("mute").textContent = t.enabled ? "🎤 Mute" : "🔇 Unmute";
+};
+$("cam").onclick = () => {
+  const t = stream?.getVideoTracks()[0];
+  if (!t) return;
+  t.enabled = !t.enabled;
+  $("cam").textContent = t.enabled ? "📷 ভিডিও বন্ধ" : "📷 ভিডিও চালু";
 };
 
 $("audio").onclick = () => call(false);
 $("video").onclick = () => call(true);
 $("end").onclick = () => end();
+$("accept").onclick = accept;
+$("reject").onclick = () => {
+  $("ring").hidden = true;
+  incoming = null;
+  deleteDoc(doc(db, "calls", me)).catch(e => say(e.message));
+};
 
 onAuthStateChanged(auth, u => {
   if (!u?.emailVerified) return say("আগে চ্যাট পেজে লগইন করুন");
@@ -144,7 +202,18 @@ onAuthStateChanged(auth, u => {
     }
     incoming = d && !d.answer && Date.now() - d.time.toMillis() < 60000 ? d : null;
     $("ring").hidden = !incoming;
-    if (incoming) $("who").textContent = d.from + (d.video ? " ভিডিও" : " অডিও") + " কল দিচ্ছে";
+    if (incoming) {
+      const from = d.from, kind = d.video ? " (ভিডিও কল)" : " (অডিও কল)";
+      $("who").textContent = from + kind;
+      getDoc(doc(db, "profiles", from)).then(p => {
+        if (incoming?.from === from && p.data()?.name) $("who").textContent = p.data().name + kind;
+      }).catch(() => {});
+    }
+    if (auto) {
+      auto = false;
+      history.replaceState(null, "", "call.html");
+      accept();
+    }
   });
 });
 </script>
