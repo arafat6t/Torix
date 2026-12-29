@@ -19,9 +19,11 @@ button{background:#0a7cff;color:#fff;border:0}
 #who{display:flex;gap:10px;align-items:center;font-weight:bold}
 #who img{width:44px;height:44px;border-radius:50%;object-fit:cover}
 #chat{flex:1;overflow-y:auto;padding:12px;display:flex;flex-direction:column;gap:6px}
-.m{max-width:80%;padding:8px 14px;border-radius:18px;background:#fff;align-self:flex-start;overflow-wrap:anywhere}
+.m{max-width:80%;flex-shrink:0;padding:8px 14px;border-radius:18px;background:#fff;align-self:flex-start;overflow-wrap:anywhere}
 .m.me{background:#0a7cff;color:#fff;align-self:flex-end}
-.m img{display:block;max-width:100%;border-radius:12px}
+.m img,.m video{display:block;max-width:100%;border-radius:12px}
+.m audio{display:block;max-width:100%}
+.m a{color:inherit}
 .m small{display:block;font-size:11px;opacity:.7;text-align:right}
 #bar{display:flex;gap:8px;padding:6px 10px;background:#fff;align-items:center}
 #bar button{width:auto}
@@ -53,8 +55,8 @@ button{background:#0a7cff;color:#fff;border:0}
   <div id="who" hidden><img id="pic" alt=""><span id="fname"></span></div>
   <div id="chat"></div>
   <div id="bar">
-    <label for="photo">📷</label>
-    <input id="photo" type="file" accept="image/*" hidden>
+    <label for="attach">📎</label>
+    <input id="attach" type="file" hidden>
     <input id="text" placeholder="মেসেজ লিখুন">
     <button id="send">পাঠান</button>
   </div>
@@ -67,6 +69,7 @@ import { getAuth, createUserWithEmailAndPassword, signInWithEmailAndPassword, on
 import { getFirestore, collection, addDoc, query, where, onSnapshot, serverTimestamp, doc, getDoc, setDoc }
   from "https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js";
 
+const CLOUD = "jopia1dr", PRESET = "Torix_Upload";
 const app = initializeApp({
   apiKey: "AIzaSyAZl6ChoFtu-GCuf3iCMgAfAAnV2iwT9rc",
   authDomain: "torix-6262f.firebaseapp.com",
@@ -84,29 +87,56 @@ const run = fn => fn(auth, $("email").value.trim(), $("pass").value)
 const friend = () => $("friend").value.trim().toLowerCase();
 const key = () => "friend:" + auth.currentUser.email;
 const mine = () => doc(db, "profiles", auth.currentUser.email);
+const nodes = new Map();
 let all = [], stop, stopFriend;
 
 const bottom = () => $("chat").scrollTop = $("chat").scrollHeight;
 
+function make(m) {
+  const d = document.createElement("div");
+  d.className = m.from === auth.currentUser.email ? "m me" : "m";
+  const safe = m.url?.startsWith("https://res.cloudinary.com/" + CLOUD + "/");
+  let el;
+  if (m.img?.startsWith("data:image/") || (safe && m.kind === "image")) {
+    el = document.createElement("img");
+    el.onload = bottom;
+    el.src = m.img || m.url;
+  } else if (safe && (m.kind === "video" || m.kind === "audio")) {
+    el = document.createElement(m.kind);
+    el.controls = true;
+    el.preload = "metadata";
+    el.onloadedmetadata = bottom;
+    el.src = m.url;
+  } else if (safe) {
+    el = document.createElement("a");
+    el.href = m.url;
+    el.target = "_blank";
+    el.textContent = "📄 " + (m.name || "ফাইল");
+  } else {
+    el = document.createElement("span");
+    el.textContent = m.text || "";
+  }
+  d.append(el, document.createElement("small"));
+  return d;
+}
+
 function show() {
-  $("chat").replaceChildren();
-  const me = auth.currentUser?.email;
-  all.filter(m => (m.from === me && m.to === friend()) || (m.to === me && m.from === friend()))
-    .sort((a, b) => a.time.toMillis() - b.time.toMillis())
-    .forEach(m => {
-      const d = document.createElement("div"), t = document.createElement("small");
-      d.className = m.from === me ? "m me" : "m";
-      if (m.img?.startsWith("data:image/")) {
-        const i = document.createElement("img");
-        i.onload = bottom;
-        i.src = m.img;
-        d.append(i);
-      } else d.textContent = m.text;
-      t.textContent = m.time.toDate().toLocaleTimeString("bn-BD", { hour: "numeric", minute: "2-digit" });
-      d.append(t);
-      $("chat").append(d);
-    });
-  bottom();
+  const me = auth.currentUser?.email, chat = $("chat");
+  const list = all
+    .filter(m => (m.from === me && m.to === friend()) || (m.to === me && m.from === friend()))
+    .sort((a, b) => a.time.toMillis() - b.time.toMillis());
+  let added = false;
+  list.forEach((m, i) => {
+    if (!nodes.has(m.id)) nodes.set(m.id, make(m));
+    const d = nodes.get(m.id);
+    d.lastChild.textContent = m.time.toDate().toLocaleTimeString("bn-BD", { hour: "numeric", minute: "2-digit" });
+    if (chat.children[i] !== d) {
+      chat.insertBefore(d, chat.children[i] || null);
+      added = true;
+    }
+  });
+  while (chat.children.length > list.length) chat.lastChild.remove();
+  if (added) bottom();
 }
 
 function watchFriend() {
@@ -132,21 +162,6 @@ async function small(file) {
   return c.toDataURL("image/jpeg", 0.7);
 }
 
-async function shrink(file) {
-  const img = await createImageBitmap(file);
-  const c = document.createElement("canvas");
-  let size = 720, data;
-  do {
-    const r = Math.min(1, size / Math.max(img.width, img.height));
-    c.width = Math.round(img.width * r);
-    c.height = Math.round(img.height * r);
-    c.getContext("2d").drawImage(img, 0, 0, c.width, c.height);
-    data = c.toDataURL("image/jpeg", 0.6);
-    size *= 0.8;
-  } while (data.length > 200000);
-  return data;
-}
-
 function post(extra, to) {
   const from = auth.currentUser.email;
   return addDoc(collection(db, "messages"), { ...extra, from, to, members: [from, to], time: serverTimestamp() })
@@ -162,15 +177,25 @@ function send() {
   post({ text }, to);
 }
 
-$("photo").onchange = async () => {
-  const file = $("photo").files[0], to = friend();
-  $("photo").value = "";
+$("attach").onchange = async () => {
+  const file = $("attach").files[0], to = friend();
+  $("attach").value = "";
   if (!file) return;
   if (!to) return say("আগে বন্ধুর ইমেইল লিখুন");
+  const type = file.type.split("/")[0];
+  const kind = ["image", "video", "audio"].includes(type) ? type : "file";
+  const max = kind === "video" ? 100 : 10;
+  if (file.size > max * 1000000) return say("ফাইলটি " + max + " MB-এর বেশি");
   try {
-    say("ছবি পাঠানো হচ্ছে...");
-    await post({ img: await shrink(file) }, to);
-    if ($("msg").textContent === "ছবি পাঠানো হচ্ছে...") say("");
+    say("পাঠানো হচ্ছে... অপেক্ষা করুন");
+    const body = new FormData();
+    body.append("file", file);
+    body.append("upload_preset", PRESET);
+    const r = await fetch("https://api.cloudinary.com/v1_1/" + CLOUD + "/auto/upload", { method: "POST", body });
+    const out = await r.json();
+    if (!r.ok) throw new Error(out.error?.message || "আপলোড হয়নি");
+    say("");
+    await post({ url: out.secure_url, kind, name: file.name }, to);
   } catch (e) { fail(e); }
 };
 
@@ -211,7 +236,7 @@ $("check").onclick = async () => {
 
 onAuthStateChanged(auth, u => {
   if (stop) stop();
-  stop = null; all = []; say("");
+  stop = null; all = []; nodes.clear(); $("chat").replaceChildren(); say("");
   const ok = !!u && u.emailVerified;
   $("form").hidden = !!u;
   $("verify").hidden = !u || ok;
@@ -225,10 +250,9 @@ onAuthStateChanged(auth, u => {
     getDoc(mine()).then(s => $("name").value = s.data()?.name || "").catch(fail);
     stop = onSnapshot(
       query(collection(db, "messages"), where("members", "array-contains", u.email)),
-      s => { all = s.docs.map(d => d.data({ serverTimestamps: "estimate" })); show(); },
+      s => { all = s.docs.map(d => ({ id: d.id, ...d.data({ serverTimestamps: "estimate" }) })); show(); },
       fail);
   }
-  show();
   watchFriend();
 });
 </script>
