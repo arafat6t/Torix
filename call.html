@@ -1,0 +1,152 @@
+<!DOCTYPE html>
+<html lang="bn">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Torix কল</title>
+<style>
+[hidden]{display:none!important}
+body{font-family:sans-serif;max-width:420px;margin:auto;padding:16px}
+input,button{width:100%;box-sizing:border-box;padding:12px;margin:6px 0;font-size:16px;border-radius:22px;border:1px solid #ccd}
+button{background:#0a7cff;color:#fff;border:0}
+#end{background:#e53935}
+video{width:100%;background:#000;border-radius:12px}
+#local{width:35%}
+</style>
+</head>
+<body>
+<a href="./">← চ্যাটে ফিরুন</a>
+<h2>কল</h2>
+<input id="friend" type="email" placeholder="বন্ধুর ইমেইল">
+<button id="audio">📞 অডিও কল</button>
+<button id="video">🎥 ভিডিও কল</button>
+<div id="ring" hidden>
+  <h3 id="who"></h3>
+  <button id="accept">ধরুন</button>
+</div>
+<button id="end" hidden>কল কাটুন</button>
+<p id="msg"></p>
+<video id="remote" autoplay playsinline></video>
+<video id="local" autoplay playsinline muted></video>
+<script type="module">
+import { initializeApp } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-app.js";
+import { getAuth, onAuthStateChanged } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-auth.js";
+import { getFirestore, doc, setDoc, updateDoc, deleteDoc, onSnapshot, serverTimestamp }
+  from "https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js";
+
+const app = initializeApp({
+  apiKey: "AIzaSyAZl6ChoFtu-GCuf3iCMgAfAAnV2iwT9rc",
+  authDomain: "torix-6262f.firebaseapp.com",
+  projectId: "torix-6262f",
+  appId: "1:309977980781:web:fb0d2853e69c9fbd404464"
+});
+const auth = getAuth(app), db = getFirestore(app);
+const $ = id => document.getElementById(id);
+const say = t => $("msg").textContent = t;
+let me, pc, stream, ref, unsub, incoming, n = 0, busy = false;
+
+function end(remove = true) {
+  n++;
+  unsub?.();
+  pc?.close();
+  stream?.getTracks().forEach(t => t.stop());
+  if (remove && ref) deleteDoc(ref).catch(() => {});
+  pc = stream = ref = unsub = incoming = null;
+  busy = false;
+  $("remote").srcObject = $("local").srcObject = null;
+  $("end").hidden = $("ring").hidden = true;
+  say("কল শেষ");
+}
+
+async function setup(video) {
+  busy = true;
+  const my = ++n;
+  $("end").hidden = false;
+  $("ring").hidden = true;
+  say("সংযোগ হচ্ছে...");
+  const s = await navigator.mediaDevices.getUserMedia({ audio: true, video });
+  if (my !== n) { s.getTracks().forEach(t => t.stop()); return null; }
+  stream = s;
+  $("local").srcObject = s;
+  pc = new RTCPeerConnection({ iceServers: [{ urls: "stun:stun.l.google.com:19302" }] });
+  s.getTracks().forEach(t => pc.addTrack(t, s));
+  pc.ontrack = e => $("remote").srcObject = e.streams[0];
+  pc.onconnectionstatechange = () => {
+    if (pc?.connectionState === "connected") say("সংযুক্ত");
+    if (pc?.connectionState === "failed") { end(); say("এই নেটওয়ার্কে সংযোগ হয়নি"); }
+  };
+  return my;
+}
+
+const gather = p => new Promise(done => {
+  setTimeout(done, 3000);
+  p.onicegatheringstatechange = () => p.iceGatheringState === "complete" && done();
+});
+
+async function call(video) {
+  const to = $("friend").value.trim().toLowerCase();
+  if (!me) return say("আগে চ্যাট পেজে লগইন করুন");
+  if (busy || !to.includes("@") || to.includes("/") || to === me) return say("বন্ধুর ইমেইল দেখুন");
+  try {
+    const my = await setup(video);
+    if (!my) return;
+    await pc.setLocalDescription(await pc.createOffer());
+    await gather(pc);
+    if (my !== n) return;
+    const target = doc(db, "calls", to);
+    await setDoc(target, { from: me, offer: pc.localDescription.sdp, video, time: serverTimestamp() });
+    if (my !== n) return deleteDoc(target);
+    ref = target;
+    say("রিং হচ্ছে...");
+    unsub = onSnapshot(ref, s => {
+      const d = s.data();
+      if (!d) end(false);
+      else if (d.answer && pc?.signalingState === "have-local-offer")
+        pc.setRemoteDescription({ type: "answer", sdp: d.answer }).catch(e => say(e.message));
+    }, () => {});
+    setTimeout(() => {
+      if (my === n && pc?.signalingState === "have-local-offer") { end(); say("কেউ ধরেনি"); }
+    }, 45000);
+  } catch (e) {
+    end(false);
+    say(e.code === "permission-denied" ? "বন্ধু এখন ব্যস্ত, বা Rules ঠিক নেই" : "সমস্যা: " + e.message);
+  }
+}
+
+$("accept").onclick = async () => {
+  const d = incoming;
+  if (!d || busy) return;
+  try {
+    const my = await setup(d.video);
+    if (!my) return;
+    ref = doc(db, "calls", me);
+    await pc.setRemoteDescription({ type: "offer", sdp: d.offer });
+    await pc.setLocalDescription(await pc.createAnswer());
+    await gather(pc);
+    if (my !== n) return;
+    await updateDoc(ref, { answer: pc.localDescription.sdp });
+  } catch (e) { end(); say("সমস্যা: " + e.message); }
+};
+
+$("audio").onclick = () => call(false);
+$("video").onclick = () => call(true);
+$("end").onclick = () => end();
+
+onAuthStateChanged(auth, u => {
+  if (!u?.emailVerified) return say("আগে চ্যাট পেজে লগইন করুন");
+  me = u.email;
+  try { $("friend").value = localStorage.getItem("friend:" + me) || ""; } catch {}
+  onSnapshot(doc(db, "calls", me), s => {
+    const d = s.data({ serverTimestamps: "estimate" });
+    if (busy) {
+      if (!d && ref?.id === me) end(false);
+      return;
+    }
+    incoming = d && !d.answer && Date.now() - d.time.toMillis() < 60000 ? d : null;
+    $("ring").hidden = !incoming;
+    if (incoming) $("who").textContent = d.from + (d.video ? " ভিডিও" : " অডিও") + " কল দিচ্ছে";
+  });
+});
+</script>
+</body>
+</html>
