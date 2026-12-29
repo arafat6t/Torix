@@ -215,6 +215,10 @@ function watchFriend(uid) {
   }, fail);
 }
 
+$("friend").addEventListener("pickUid", e => {
+  watchFriend(e.detail);
+});
+
 async function searchFriends() {
   const raw = $("friend").value.trim();
   const box = $("results");
@@ -354,7 +358,6 @@ $("save").onclick = async () => {
   } catch (e) { fail(e); }
 };
 
-/* --- Public Clans (No app-side member cap) --- */
 function watchClans() {
   stopClans?.();
   const q = query(collection(db, "clans"), where("visibility", "==", "public"), orderBy("createdAt", "desc"), limit(50));
@@ -416,7 +419,6 @@ $("createClan").onclick = async () => {
   if (!name) return say("ক্ল্যানের নাম লিখুন");
   try {
     const me = auth.currentUser;
-    const prof = await getProfile(me.uid);
     const ref = await addDoc(collection(db, "clans"), {
       name,
       description: $("clanDesc").value.trim(),
@@ -504,60 +506,4 @@ onAuthStateChanged(getAuth(getApp()), u => {
   ref = doc(db, "calls", u.uid);
   stop = onSnapshot(ref, s => {
     clearTimeout(timer);
-    const d = s.data({ serverTimestamps: "estimate" });
-    const left = d && !d.answer ? 45000 - (Date.now() - d.time.toMillis()) : 0;
-    $("in-box").hidden = left <= 0;
-    if (left <= 0) return;
-    const from = caller = d.from;
-    $("in-name").textContent = from;
-    getDoc(doc(db, "profiles", from)).then(p => {
-      if (caller === from && p.data()?.name) $("in-name").textContent = p.data().name;
-    }).catch(() => {});
-    timer = setTimeout(() => $("in-box").hidden = true, left);
-  });
-});
-</script>
-
-<script type="module">
-import { getApp } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-app.js";
-import { getAuth, onAuthStateChanged } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-auth.js";
-import { getFirestore, collection, query, where, onSnapshot, doc, getDoc } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js";
-
-const db = getFirestore(getApp());
-const topBox = document.getElementById("top");
-const row = document.createElement("div");
-row.style.cssText = "display:flex;gap:8px;overflow-x:auto;margin-top:6px";
-topBox.append(row);
-let stop;
-
-onAuthStateChanged(getAuth(getApp()), u => {
-  stop?.(); row.replaceChildren();
-  if (!u) return;
-  const q = query(collection(db, "messages"), where("members", "array-contains", u.uid));
-  stop = onSnapshot(q, s => {
-    const list = s.docs.map(d => d.data({ serverTimestamps: "estimate" }))
-      .sort((a, b) => (b.time?.toMillis?.() || 0) - (a.time?.toMillis?.() || 0))
-      .map(m => m.from === u.uid ? m.to : m.from)
-      .filter(Boolean);
-    row.replaceChildren(...[...new Set(list)].map(uid => {
-      const b = document.createElement("button");
-      b.style.cssText = "width:auto;flex-shrink:0;padding:8px 14px";
-      b.textContent = uid.slice(0, 6);
-      b.onclick = () => {
-        try { localStorage.setItem("torix:lastFriend:" + u.uid, uid); } catch {}
-        document.getElementById("friend").dispatchEvent(new CustomEvent("pickUid", { detail: uid }));
-      };
-      getDoc(doc(db, "profiles", uid)).then(p => {
-        const n = p.data()?.name || p.data()?.username || p.data()?.phone;
-        if (n) b.textContent = n;
-      }).catch(() => {});
-      return b;
-    }));
-  });
-});
-document.getElementById("friend").addEventListener("pickUid", e => {
-  watchFriend(e.detail);
-});
-</script>
-</body>
-</html>
+    const d = s.data({ serverTimestamps: "esti
