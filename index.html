@@ -8,6 +8,8 @@
 body{font-family:sans-serif;padding:24px;max-width:360px;margin:auto}
 input,button{width:100%;box-sizing:border-box;padding:12px;margin:6px 0;font-size:16px}
 button{background:#0a7cff;color:#fff;border:0;border-radius:8px}
+#chat div{padding:8px 12px;margin:6px 0;border-radius:12px;background:#eee;overflow-wrap:anywhere}
+#chat div.me{background:#cfe5ff;text-align:right}
 </style>
 </head>
 <body>
@@ -20,6 +22,10 @@ button{background:#0a7cff;color:#fff;border:0;border-radius:8px}
 </div>
 <div id="home" hidden>
   <p id="user"></p>
+  <input id="friend" type="email" placeholder="বন্ধুর ইমেইল">
+  <div id="chat"></div>
+  <input id="text" placeholder="মেসেজ লিখুন">
+  <button id="send">পাঠান</button>
   <button id="logout">লগআউট</button>
 </div>
 <p id="msg"></p>
@@ -27,27 +33,60 @@ button{background:#0a7cff;color:#fff;border:0;border-radius:8px}
 import { initializeApp } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-app.js";
 import { getAuth, createUserWithEmailAndPassword, signInWithEmailAndPassword, onAuthStateChanged, signOut }
   from "https://www.gstatic.com/firebasejs/10.12.2/firebase-auth.js";
+import { getFirestore, collection, addDoc, query, where, onSnapshot, serverTimestamp }
+  from "https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js";
 
-const auth = getAuth(initializeApp({
+const app = initializeApp({
   apiKey: "AIzaSyAZl6ChoFtu-GCuf3iCMgAfAAnV2iwT9rc",
   authDomain: "torix-6262f.firebaseapp.com",
   projectId: "torix-6262f",
   storageBucket: "torix-6262f.firebasestorage.app",
   messagingSenderId: "309977980781",
   appId: "1:309977980781:web:fb0d2853e69c9fbd404464"
-}));
+});
+const auth = getAuth(app), db = getFirestore(app);
 const $ = id => document.getElementById(id);
+const fail = e => $("msg").textContent = "সমস্যা: " + e.code;
 const run = fn => fn(auth, $("email").value.trim(), $("pass").value)
-  .then(() => $("msg").textContent = "")
-  .catch(e => $("msg").textContent = "সমস্যা: " + e.code);
+  .then(() => $("msg").textContent = "").catch(fail);
+const friend = () => $("friend").value.trim().toLowerCase();
+let all = [], stop;
+
+function show() {
+  $("chat").replaceChildren();
+  const me = auth.currentUser?.email;
+  all.filter(m => (m.from === me && m.to === friend()) || (m.to === me && m.from === friend()))
+    .sort((a, b) => a.time.toMillis() - b.time.toMillis())
+    .forEach(m => {
+      const d = document.createElement("div");
+      d.textContent = m.text;
+      if (m.from === me) d.className = "me";
+      $("chat").append(d);
+    });
+}
 
 $("login").onclick = () => run(signInWithEmailAndPassword);
 $("signup").onclick = () => run(createUserWithEmailAndPassword);
 $("logout").onclick = () => signOut(auth);
+$("friend").oninput = show;
+$("send").onclick = () => {
+  const text = $("text").value.trim(), to = friend(), from = auth.currentUser.email;
+  if (!text || !to) return;
+  $("text").value = "";
+  addDoc(collection(db, "messages"), { text, from, to, members: [from, to], time: serverTimestamp() })
+    .catch(fail);
+};
+
 onAuthStateChanged(auth, u => {
+  if (stop) stop();
+  all = []; show();
   $("form").hidden = !!u;
   $("home").hidden = !u;
   $("user").textContent = u ? "স্বাগতম, " + u.email : "";
+  if (u) stop = onSnapshot(
+    query(collection(db, "messages"), where("members", "array-contains", u.email)),
+    s => { all = s.docs.map(d => d.data({ serverTimestamps: "estimate" })); show(); },
+    fail);
 });
 </script>
 </body>
