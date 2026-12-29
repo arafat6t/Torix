@@ -20,18 +20,23 @@ button{background:#0a7cff;color:#fff;border:0;border-radius:8px}
   <button id="login">লগইন</button>
   <button id="signup">নতুন অ্যাকাউন্ট</button>
 </div>
+<div id="verify" hidden>
+  <p>ইমেইল যাচাই করুন। লিংক পাঠিয়ে ইনবক্স বা Spam দেখুন।</p>
+  <button id="resend">যাচাই লিংক পাঠান</button>
+  <button id="check">যাচাই করেছি</button>
+</div>
 <div id="home" hidden>
   <p id="user"></p>
   <input id="friend" type="email" placeholder="বন্ধুর ইমেইল">
   <div id="chat"></div>
   <input id="text" placeholder="মেসেজ লিখুন">
   <button id="send">পাঠান</button>
-  <button id="logout">লগআউট</button>
 </div>
+<button id="logout" hidden>লগআউট</button>
 <p id="msg"></p>
 <script type="module">
 import { initializeApp } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-app.js";
-import { getAuth, createUserWithEmailAndPassword, signInWithEmailAndPassword, onAuthStateChanged, signOut }
+import { getAuth, createUserWithEmailAndPassword, signInWithEmailAndPassword, onAuthStateChanged, signOut, sendEmailVerification }
   from "https://www.gstatic.com/firebasejs/10.12.2/firebase-auth.js";
 import { getFirestore, collection, addDoc, query, where, onSnapshot, serverTimestamp }
   from "https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js";
@@ -46,9 +51,10 @@ const app = initializeApp({
 });
 const auth = getAuth(app), db = getFirestore(app);
 const $ = id => document.getElementById(id);
-const fail = e => $("msg").textContent = "সমস্যা: " + e.code;
+const say = t => $("msg").textContent = t;
+const fail = e => say("সমস্যা: " + e.code);
 const run = fn => fn(auth, $("email").value.trim(), $("pass").value)
-  .then(() => $("msg").textContent = "").catch(fail);
+  .then(() => say("")).catch(fail);
 const friend = () => $("friend").value.trim().toLowerCase();
 let all = [], stop;
 
@@ -68,6 +74,16 @@ function show() {
 $("login").onclick = () => run(signInWithEmailAndPassword);
 $("signup").onclick = () => run(createUserWithEmailAndPassword);
 $("logout").onclick = () => signOut(auth);
+$("resend").onclick = () => sendEmailVerification(auth.currentUser)
+  .then(() => say("লিংক পাঠানো হয়েছে")).catch(fail);
+$("check").onclick = async () => {
+  try {
+    await auth.currentUser.reload();
+    if (!auth.currentUser.emailVerified) return say("এখনো যাচাই হয়নি");
+    await auth.currentUser.getIdToken(true);
+    location.reload();
+  } catch (e) { fail(e); }
+};
 $("friend").oninput = show;
 $("send").onclick = () => {
   const text = $("text").value.trim(), to = friend(), from = auth.currentUser.email;
@@ -79,11 +95,14 @@ $("send").onclick = () => {
 
 onAuthStateChanged(auth, u => {
   if (stop) stop();
-  all = []; show();
+  stop = null; all = []; show(); say("");
+  const ok = !!u && u.emailVerified;
   $("form").hidden = !!u;
-  $("home").hidden = !u;
-  $("user").textContent = u ? "স্বাগতম, " + u.email : "";
-  if (u) stop = onSnapshot(
+  $("verify").hidden = !u || ok;
+  $("home").hidden = !ok;
+  $("logout").hidden = !u;
+  $("user").textContent = ok ? "স্বাগতম, " + u.email : "";
+  if (ok) stop = onSnapshot(
     query(collection(db, "messages"), where("members", "array-contains", u.email)),
     s => { all = s.docs.map(d => d.data({ serverTimestamps: "estimate" })); show(); },
     fail);
