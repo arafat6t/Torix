@@ -8,14 +8,16 @@
 *{box-sizing:border-box}
 [hidden]{display:none!important}
 body{margin:0 auto;max-width:480px;height:100vh;height:100dvh;display:flex;flex-direction:column;font-family:sans-serif;background:#f4f6fb;color:#111}
-header{background:#0a7cff;color:#fff;padding:12px 16px;display:flex;justify-content:space-between;align-items:center}
-header b{font-size:22px}
+header{background:#0a7cff;color:#fff;padding:12px 16px;display:flex;gap:8px;align-items:center}
+header b{font-size:22px;flex:1}
 header button{background:#fff;color:#0a7cff;width:auto;margin:0;padding:8px 12px}
 input,button{font-size:16px;padding:12px;border-radius:22px;border:1px solid #ccd;width:100%;margin:6px 0}
 button{background:#0a7cff;color:#fff;border:0}
 .box{padding:24px}
 #home{flex:1;display:flex;flex-direction:column;min-height:0}
-#top{padding:4px 12px;background:#fff}
+#top,#who{background:#fff;padding:4px 12px}
+#who{display:flex;gap:10px;align-items:center;font-weight:bold}
+img{width:44px;height:44px;border-radius:50%;object-fit:cover}
 #chat{flex:1;overflow-y:auto;padding:12px;display:flex;flex-direction:column;gap:6px}
 .m{max-width:80%;padding:8px 14px;border-radius:18px;background:#fff;align-self:flex-start;overflow-wrap:anywhere}
 .m.me{background:#0a7cff;color:#fff;align-self:flex-end}
@@ -26,7 +28,7 @@ button{background:#0a7cff;color:#fff;border:0}
 </style>
 </head>
 <body>
-<header><b>Torix</b><button id="logout" hidden>লগআউট</button></header>
+<header><b>Torix</b><button id="edit" hidden>প্রোফাইল</button><button id="logout" hidden>লগআউট</button></header>
 <div id="form" class="box">
   <input id="email" type="email" placeholder="ইমেইল">
   <input id="pass" type="password" placeholder="পাসওয়ার্ড">
@@ -38,8 +40,15 @@ button{background:#0a7cff;color:#fff;border:0}
   <button id="resend">যাচাই লিংক পাঠান</button>
   <button id="check">যাচাই করেছি</button>
 </div>
+<div id="profile" class="box" hidden>
+  <input id="name" maxlength="40" placeholder="আপনার নাম">
+  <p>প্রোফাইল ছবি:</p>
+  <input id="file" type="file" accept="image/*">
+  <button id="save">সেভ করুন</button>
+</div>
 <div id="home" hidden>
   <div id="top"><input id="friend" type="email" placeholder="বন্ধুর ইমেইল"></div>
+  <div id="who" hidden><img id="pic" alt=""><span id="fname"></span></div>
   <div id="chat"></div>
   <div id="bar">
     <input id="text" placeholder="মেসেজ লিখুন">
@@ -51,7 +60,7 @@ button{background:#0a7cff;color:#fff;border:0}
 import { initializeApp } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-app.js";
 import { getAuth, createUserWithEmailAndPassword, signInWithEmailAndPassword, onAuthStateChanged, signOut, sendEmailVerification }
   from "https://www.gstatic.com/firebasejs/10.12.2/firebase-auth.js";
-import { getFirestore, collection, addDoc, query, where, onSnapshot, serverTimestamp }
+import { getFirestore, collection, addDoc, query, where, onSnapshot, serverTimestamp, doc, getDoc, setDoc }
   from "https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js";
 
 const app = initializeApp({
@@ -65,12 +74,13 @@ const app = initializeApp({
 const auth = getAuth(app), db = getFirestore(app);
 const $ = id => document.getElementById(id);
 const say = t => $("msg").textContent = t;
-const fail = e => say("সমস্যা: " + e.code);
+const fail = e => say("সমস্যা: " + (e.code || e.message));
 const run = fn => fn(auth, $("email").value.trim(), $("pass").value)
   .then(() => say("")).catch(fail);
 const friend = () => $("friend").value.trim().toLowerCase();
 const key = () => "friend:" + auth.currentUser.email;
-let all = [], stop;
+const mine = () => doc(db, "profiles", auth.currentUser.email);
+let all = [], stop, stopFriend;
 
 function show() {
   $("chat").replaceChildren();
@@ -86,6 +96,29 @@ function show() {
       $("chat").append(d);
     });
   $("chat").scrollTop = $("chat").scrollHeight;
+}
+
+function watchFriend() {
+  if (stopFriend) stopFriend();
+  stopFriend = null;
+  $("who").hidden = true;
+  if (!/^[^@\/\s]+@[^@\/\s]+\.[^@\/\s]+$/.test(friend())) return;
+  stopFriend = onSnapshot(doc(db, "profiles", friend()), s => {
+    const p = s.data();
+    $("who").hidden = !p;
+    if (!p) return;
+    $("fname").textContent = p.name || "";
+    $("pic").hidden = !p.photo?.startsWith("data:image/");
+    if (!$("pic").hidden) $("pic").src = p.photo;
+  }, fail);
+}
+
+async function small(file) {
+  const img = await createImageBitmap(file);
+  const s = Math.min(img.width, img.height), c = document.createElement("canvas");
+  c.width = c.height = 128;
+  c.getContext("2d").drawImage(img, (img.width - s) / 2, (img.height - s) / 2, s, s, 0, 0, 128, 128);
+  return c.toDataURL("image/jpeg", 0.7);
 }
 
 function send() {
@@ -106,6 +139,21 @@ $("text").onkeydown = e => { if (e.key === "Enter" && !e.isComposing) send(); };
 $("friend").oninput = () => {
   try { localStorage.setItem(key(), friend()); } catch {}
   show();
+  watchFriend();
+};
+$("edit").onclick = () => {
+  $("profile").hidden = !$("profile").hidden;
+  $("home").hidden = !$("profile").hidden;
+};
+$("save").onclick = async () => {
+  try {
+    const data = { name: $("name").value.trim() };
+    if (!data.name) return say("নাম লিখুন");
+    if ($("file").files[0]) data.photo = await small($("file").files[0]);
+    await setDoc(mine(), data, { merge: true });
+    say("");
+    $("edit").onclick();
+  } catch (e) { fail(e); }
 };
 $("resend").onclick = () => sendEmailVerification(auth.currentUser)
   .then(() => say("লিংক পাঠানো হয়েছে")).catch(fail);
@@ -125,16 +173,20 @@ onAuthStateChanged(auth, u => {
   $("form").hidden = !!u;
   $("verify").hidden = !u || ok;
   $("home").hidden = !ok;
+  $("edit").hidden = !ok;
+  $("profile").hidden = true;
   $("logout").hidden = !u;
-  $("friend").value = "";
+  $("friend").value = $("name").value = $("file").value = "";
   if (ok) {
     try { $("friend").value = localStorage.getItem(key()) || ""; } catch {}
+    getDoc(mine()).then(s => $("name").value = s.data()?.name || "").catch(fail);
     stop = onSnapshot(
       query(collection(db, "messages"), where("members", "array-contains", u.email)),
       s => { all = s.docs.map(d => d.data({ serverTimestamps: "estimate" })); show(); },
       fail);
   }
   show();
+  watchFriend();
 });
 </script>
 </body>
