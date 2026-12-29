@@ -303,5 +303,43 @@ onAuthStateChanged(getAuth(getApp()), u => {
   });
 });
 </script>
+    <script type="module">
+import { getApp } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-app.js";
+import { getAuth, onAuthStateChanged } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-auth.js";
+import { getFirestore, collection, query, where, onSnapshot, doc, getDoc } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js";
+
+const db = getFirestore(getApp());
+const input = document.getElementById("friend");
+const row = document.createElement("div");
+row.style.cssText = "display:flex;gap:8px;overflow-x:auto";
+document.getElementById("top").append(row);
+const names = {};
+let stop;
+
+onAuthStateChanged(getAuth(getApp()), u => {
+  stop?.();
+  stop = null;
+  row.replaceChildren();
+  if (!u?.emailVerified) return;
+  const q = query(collection(db, "messages"), where("members", "array-contains", u.email));
+  stop = onSnapshot(q, s => {
+    const list = s.docs.map(d => d.data({ serverTimestamps: "estimate" }))
+      .sort((a, b) => b.time.toMillis() - a.time.toMillis())
+      .map(m => m.from === u.email ? m.to : m.from);
+    row.replaceChildren(...[...new Set(list)].map(email => {
+      const b = document.createElement("button");
+      b.style.cssText = "width:auto;flex-shrink:0;padding:8px 14px";
+      b.textContent = email.split("@")[0];
+      b.onclick = () => {
+        input.value = email;
+        input.dispatchEvent(new Event("input"));
+      };
+      names[email] ??= getDoc(doc(db, "profiles", email)).then(p => p.data()?.name).catch(() => null);
+      names[email].then(n => { if (n) b.textContent = n; });
+      return b;
+    }));
+  });
+});
+    </script>
 </body>
 </html>
