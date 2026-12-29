@@ -2,37 +2,50 @@
 <html lang="bn">
 <head>
 <meta charset="UTF-8">
-<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="viewport" content="width=device-width, initial-scale=1, interactive-widget=resizes-content">
 <title>Torix</title>
 <style>
-body{font-family:sans-serif;padding:24px;max-width:360px;margin:auto}
-input,button{width:100%;box-sizing:border-box;padding:12px;margin:6px 0;font-size:16px}
-button{background:#0a7cff;color:#fff;border:0;border-radius:8px}
-#chat div{padding:8px 12px;margin:6px 0;border-radius:12px;background:#eee;overflow-wrap:anywhere}
-#chat div.me{background:#cfe5ff;text-align:right}
+*{box-sizing:border-box}
+[hidden]{display:none!important}
+body{margin:0 auto;max-width:480px;height:100vh;height:100dvh;display:flex;flex-direction:column;font-family:sans-serif;background:#f4f6fb;color:#111}
+header{background:#0a7cff;color:#fff;padding:12px 16px;display:flex;justify-content:space-between;align-items:center}
+header b{font-size:22px}
+header button{background:#fff;color:#0a7cff;width:auto;margin:0;padding:8px 12px}
+input,button{font-size:16px;padding:12px;border-radius:22px;border:1px solid #ccd;width:100%;margin:6px 0}
+button{background:#0a7cff;color:#fff;border:0}
+.box{padding:24px}
+#home{flex:1;display:flex;flex-direction:column;min-height:0}
+#top{padding:4px 12px;background:#fff}
+#chat{flex:1;overflow-y:auto;padding:12px;display:flex;flex-direction:column;gap:6px}
+.m{max-width:80%;padding:8px 14px;border-radius:18px;background:#fff;align-self:flex-start;overflow-wrap:anywhere}
+.m.me{background:#0a7cff;color:#fff;align-self:flex-end}
+.m small{display:block;font-size:11px;opacity:.7;text-align:right}
+#bar{display:flex;gap:8px;padding:6px 10px;background:#fff}
+#bar button{width:auto}
+#msg{margin:0;padding:4px 16px;color:#c00}
 </style>
 </head>
 <body>
-<h1>Torix</h1>
-<div id="form">
+<header><b>Torix</b><button id="logout" hidden>লগআউট</button></header>
+<div id="form" class="box">
   <input id="email" type="email" placeholder="ইমেইল">
-  <input id="pass" type="password" placeholder="পাসওয়ার্ড (কমপক্ষে ৬ অক্ষর)">
+  <input id="pass" type="password" placeholder="পাসওয়ার্ড">
   <button id="login">লগইন</button>
   <button id="signup">নতুন অ্যাকাউন্ট</button>
 </div>
-<div id="verify" hidden>
-  <p>ইমেইল যাচাই করুন। লিংক পাঠিয়ে ইনবক্স বা Spam দেখুন।</p>
+<div id="verify" class="box" hidden>
+  <p>ইমেইল যাচাই করুন। Inbox বা Spam দেখুন।</p>
   <button id="resend">যাচাই লিংক পাঠান</button>
   <button id="check">যাচাই করেছি</button>
 </div>
 <div id="home" hidden>
-  <p id="user"></p>
-  <input id="friend" type="email" placeholder="বন্ধুর ইমেইল">
+  <div id="top"><input id="friend" type="email" placeholder="বন্ধুর ইমেইল"></div>
   <div id="chat"></div>
-  <input id="text" placeholder="মেসেজ লিখুন">
-  <button id="send">পাঠান</button>
+  <div id="bar">
+    <input id="text" placeholder="মেসেজ লিখুন">
+    <button id="send">পাঠান</button>
+  </div>
 </div>
-<button id="logout" hidden>লগআউট</button>
 <p id="msg"></p>
 <script type="module">
 import { initializeApp } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-app.js";
@@ -56,6 +69,7 @@ const fail = e => say("সমস্যা: " + e.code);
 const run = fn => fn(auth, $("email").value.trim(), $("pass").value)
   .then(() => say("")).catch(fail);
 const friend = () => $("friend").value.trim().toLowerCase();
+const key = () => "friend:" + auth.currentUser.email;
 let all = [], stop;
 
 function show() {
@@ -64,16 +78,35 @@ function show() {
   all.filter(m => (m.from === me && m.to === friend()) || (m.to === me && m.from === friend()))
     .sort((a, b) => a.time.toMillis() - b.time.toMillis())
     .forEach(m => {
-      const d = document.createElement("div");
+      const d = document.createElement("div"), t = document.createElement("small");
+      d.className = m.from === me ? "m me" : "m";
       d.textContent = m.text;
-      if (m.from === me) d.className = "me";
+      t.textContent = m.time.toDate().toLocaleTimeString("bn-BD", { hour: "numeric", minute: "2-digit" });
+      d.append(t);
       $("chat").append(d);
     });
+  $("chat").scrollTop = $("chat").scrollHeight;
+}
+
+function send() {
+  const text = $("text").value.trim(), to = friend(), from = auth.currentUser.email;
+  if (!to) return say("আগে বন্ধুর ইমেইল লিখুন");
+  if (!text) return;
+  say("");
+  $("text").value = "";
+  addDoc(collection(db, "messages"), { text, from, to, members: [from, to], time: serverTimestamp() })
+    .catch(fail);
 }
 
 $("login").onclick = () => run(signInWithEmailAndPassword);
 $("signup").onclick = () => run(createUserWithEmailAndPassword);
 $("logout").onclick = () => signOut(auth);
+$("send").onclick = send;
+$("text").onkeydown = e => { if (e.key === "Enter" && !e.isComposing) send(); };
+$("friend").oninput = () => {
+  try { localStorage.setItem(key(), friend()); } catch {}
+  show();
+};
 $("resend").onclick = () => sendEmailVerification(auth.currentUser)
   .then(() => say("লিংক পাঠানো হয়েছে")).catch(fail);
 $("check").onclick = async () => {
@@ -84,28 +117,24 @@ $("check").onclick = async () => {
     location.reload();
   } catch (e) { fail(e); }
 };
-$("friend").oninput = show;
-$("send").onclick = () => {
-  const text = $("text").value.trim(), to = friend(), from = auth.currentUser.email;
-  if (!text || !to) return;
-  $("text").value = "";
-  addDoc(collection(db, "messages"), { text, from, to, members: [from, to], time: serverTimestamp() })
-    .catch(fail);
-};
 
 onAuthStateChanged(auth, u => {
   if (stop) stop();
-  stop = null; all = []; show(); say("");
+  stop = null; all = []; say("");
   const ok = !!u && u.emailVerified;
   $("form").hidden = !!u;
   $("verify").hidden = !u || ok;
   $("home").hidden = !ok;
   $("logout").hidden = !u;
-  $("user").textContent = ok ? "স্বাগতম, " + u.email : "";
-  if (ok) stop = onSnapshot(
-    query(collection(db, "messages"), where("members", "array-contains", u.email)),
-    s => { all = s.docs.map(d => d.data({ serverTimestamps: "estimate" })); show(); },
-    fail);
+  $("friend").value = "";
+  if (ok) {
+    try { $("friend").value = localStorage.getItem(key()) || ""; } catch {}
+    stop = onSnapshot(
+      query(collection(db, "messages"), where("members", "array-contains", u.email)),
+      s => { all = s.docs.map(d => d.data({ serverTimestamps: "estimate" })); show(); },
+      fail);
+  }
+  show();
 });
 </script>
 </body>
