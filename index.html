@@ -1,19 +1,54 @@
 <!DOCTYPE html>
 <html lang="bn">
 <head>
-  <meta charset="UTF-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>Torix</title>
-  <style>
-    body { font-family: sans-serif; padding: 24px; max-width: 360px; margin: auto; }
-    input, button { width: 100%; box-sizing: border-box; padding: 12px; margin: 6px 0; font-size: 16px; }
-    button { background: #0a7cff; color: white; border: 0; border-radius: 8px; }
-  </style>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Torix</title>
+<style>
+body{font-family:sans-serif;padding:24px;max-width:360px;margin:auto}
+input,button{width:100%;box-sizing:border-box;padding:12px;margin:6px 0;font-size:16px}
+button{background:#0a7cff;color:#fff;border:0;border-radius:8px}
+</style>
 </head>
 <body>
-  <h1>Torix</h1>
-  <input type="email" placeholder="ইমেইল">
-  <input type="password" placeholder="পাসওয়ার্ড">
-  <button onclick="alert('লগইন পরের ধাপে চালু হবে')">লগইন</button>
+<h1>Torix</h1>
+<div id="form">
+  <input id="email" type="email" placeholder="ইমেইল">
+  <input id="pass" type="password" placeholder="পাসওয়ার্ড (কমপক্ষে ৬ অক্ষর)">
+  <button id="login">লগইন</button>
+  <button id="signup">নতুন অ্যাকাউন্ট</button>
+</div>
+<div id="home" hidden>
+  <p id="user"></p>
+  <button id="logout">লগআউট</button>
+</div>
+<p id="msg"></p>
+<script type="module">
+import { initializeApp } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-app.js";
+import { getAuth, createUserWithEmailAndPassword, signInWithEmailAndPassword, onAuthStateChanged, signOut }
+  from "https://www.gstatic.com/firebasejs/10.12.2/firebase-auth.js";
+
+const auth = getAuth(initializeApp({
+  apiKey: "AIzaSyAZl6ChoFtu-GCuf3iCMgAfAAnV2iwT9rc",
+  authDomain: "torix-6262f.firebaseapp.com",
+  projectId: "torix-6262f",
+  storageBucket: "torix-6262f.firebasestorage.app",
+  messagingSenderId: "309977980781",
+  appId: "1:309977980781:web:fb0d2853e69c9fbd404464"
+}));
+const $ = id => document.getElementById(id);
+const run = fn => fn(auth, $("email").value.trim(), $("pass").value)
+  .then(() => $("msg").textContent = "")
+  .catch(e => $("msg").textContent = "সমস্যা: " + e.code);
+
+$("login").onclick = () => run(signInWithEmailAndPassword);
+$("signup").onclick = () => run(createUserWithEmailAndPassword);
+$("logout").onclick = () => signOut(auth);
+onAuthStateChanged(auth, u => {
+  $("form").hidden = !!u;
+  $("home").hidden = !u;
+  $("user").textContent = u ? "স্বাগতম, " + u.email : "";
+});
+</script>
 </body>
 </html>
