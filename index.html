@@ -11,55 +11,89 @@ body{margin:0 auto;max-width:480px;height:100vh;height:100dvh;display:flex;flex-
 header{background:#0a7cff;color:#fff;padding:12px 16px;display:flex;gap:8px;align-items:center}
 header b{font-size:22px;flex:1}
 header button{background:#fff;color:#0a7cff;width:auto;margin:0;padding:8px 12px}
-input,button{font-size:16px;padding:12px;border-radius:22px;border:1px solid #ccd;width:100%;margin:6px 0}
-button{background:#0a7cff;color:#fff;border:0}
-.box{padding:24px}
-#home{flex:1;display:flex;flex-direction:column;min-height:0}
-#top,#who{background:#fff;padding:4px 12px}
+input,textarea,button{font-size:16px;padding:12px;border-radius:22px;border:1px solid #ccd;width:100%;margin:6px 0;font-family:inherit}
+button{background:#0a7cff;color:#fff;border:0;cursor:pointer}
+.box{padding:24px;overflow-y:auto}
+#home,.clan-view{flex:1;display:flex;flex-direction:column;min-height:0}
+#top,#who{background:#fff;padding:6px 12px}
 #who{display:flex;gap:10px;align-items:center;font-weight:bold}
 #who img{width:44px;height:44px;border-radius:50%;object-fit:cover}
-#chat{flex:1;overflow-y:auto;padding:12px;display:flex;flex-direction:column;gap:6px}
+#results{display:flex;flex-direction:column;gap:4px;margin-top:4px}
+.hit{background:#eef4ff;color:#111;text-align:left;border-radius:14px;padding:8px 12px;margin:2px 0;font-size:14px}
+#chat,#clan-chat{flex:1;overflow-y:auto;padding:12px;display:flex;flex-direction:column;gap:6px}
 .m{max-width:80%;flex-shrink:0;padding:8px 14px;border-radius:18px;background:#fff;align-self:flex-start;overflow-wrap:anywhere}
 .m.me{background:#0a7cff;color:#fff;align-self:flex-end}
 .m img,.m video{display:block;max-width:100%;border-radius:12px}
 .m audio{display:block;max-width:100%}
 .m a{color:inherit}
 .m small{display:block;font-size:11px;opacity:.7;text-align:right}
-#bar{display:flex;gap:8px;padding:6px 10px;background:#fff;align-items:center}
-#bar button{width:auto}
-#bar label{font-size:26px}
+#bar,#clan-bar{display:flex;gap:8px;padding:6px 10px;background:#fff;align-items:center}
+#bar button,#clan-bar button{width:auto}
+#bar label{font-size:26px;cursor:pointer}
+.clan-card{background:#fff;border-radius:16px;padding:12px;margin:8px 0;display:flex;justify-content:space-between;align-items:center;gap:10px}
+.clan-card button{width:auto;margin:0;padding:8px 14px}
 #msg{margin:0;padding:4px 16px;color:#c00}
 </style>
-  <link rel="manifest" href="manifest.json">
+<link rel="manifest" href="manifest.json">
 <meta name="theme-color" content="#0a7cff">
 </head>
-  <body>
-<header><b>Torix</b><a href="call.html" style="color:#fff;font-size:24px;text-decoration:none">📞</a><style>
-.story{position:relative;width:52px;height:52px;border-radius:50%;overflow:hidden;display:grid;place-items:center;flex-shrink:0;text-decoration:none}
-.story::before{content:"";position:absolute;inset:0;background:conic-gradient(#ffd600,#ff0069,#7638fa,#ffd600);animation:spin 2s linear infinite}
-.story span{position:relative;width:44px;height:44px;border-radius:50%;background:#fff;color:#111;font-size:11px;display:grid;place-items:center}
-@keyframes spin{to{transform:rotate(360deg)}}
-</style>
-<a class="story" href="story.html"><span>স্টোরি</span></a><button id="edit" hidden>প্রোফাইল</button><button id="logout" hidden>লগআউট</button></header>
+<body>
+<header>
+  <b>Torix</b>
+  <a href="call.html" style="color:#fff;font-size:24px;text-decoration:none">📞</a>
+  <style>
+  .story{position:relative;width:52px;height:52px;border-radius:50%;overflow:hidden;display:grid;place-items:center;flex-shrink:0;text-decoration:none}
+  .story::before{content:"";position:absolute;inset:0;background:conic-gradient(#ffd600,#ff0069,#7638fa,#ffd600);animation:spin 2s linear infinite}
+  .story span{position:relative;width:44px;height:44px;border-radius:50%;background:#fff;color:#111;font-size:11px;display:grid;place-items:center}
+  @keyframes spin{to{transform:rotate(360deg)}}
+  </style>
+  <a class="story" href="story.html"><span>স্টোরি</span></a>
+  <button id="clanBtn" hidden>ক্ল্যানস</button>
+  <button id="edit" hidden>প্রোফাইল</button>
+  <button id="logout" hidden>লগআউট</button>
+</header>
+
 <div id="form" class="box">
-  <input id="email" type="email" placeholder="ইমেইল">
-  <input id="pass" type="password" placeholder="পাসওয়ার্ড">
-  <button id="login">লগইন</button>
-  <button id="signup">নতুন অ্যাকাউন্ট</button>
+  <input id="phone" type="tel" placeholder="মোবাইল নম্বর (যেমন +88017xxxxxxxx)">
+  <button id="sendOtp">OTP পাঠান</button>
+  <div id="recaptcha-box"></div>
+  <div id="otp-area" hidden>
+    <input id="otp" inputmode="numeric" maxlength="6" placeholder="৬ ডিজিটের OTP">
+    <button id="verifyOtp">যাচাই ও লগইন</button>
+  </div>
 </div>
-<div id="verify" class="box" hidden>
-  <p>ইমেইল যাচাই করুন। Inbox বা Spam দেখুন।</p>
-  <button id="resend">যাচাই লিংক পাঠান</button>
-  <button id="check">যাচাই করেছি</button>
-</div>
+
 <div id="profile" class="box" hidden>
   <input id="name" maxlength="40" placeholder="আপনার নাম">
+  <input id="username" maxlength="24" placeholder="ইউজারনেম / ID (যেমন arafat_01)">
   <p>প্রোফাইল ছবি:</p>
   <input id="file" type="file" accept="image/*">
   <button id="save">সেভ করুন</button>
 </div>
+
+<div id="clans" class="box" hidden>
+  <input id="clanName" maxlength="40" placeholder="নতুন পাবলিক ক্ল্যানের নাম">
+  <input id="clanDesc" maxlength="120" placeholder="সংক্ষিপ্ত বিবরণ (ঐচ্ছিক)">
+  <button id="createClan">পাবলিক ক্ল্যান তৈরি করুন</button>
+  <div id="clanList"></div>
+  <div id="clanRoom" class="clan-view" hidden>
+    <div style="display:flex;align-items:center;gap:8px;background:#fff;padding:8px 12px">
+      <button id="backClans" style="width:auto;margin:0;padding:6px 12px">←</button>
+      <b id="clanTitle" style="flex:1"></b>
+    </div>
+    <div id="clan-chat"></div>
+    <div id="clan-bar">
+      <input id="clanText" placeholder="ক্ল্যানে মেসেজ লিখুন">
+      <button id="clanSend">পাঠান</button>
+    </div>
+  </div>
+</div>
+
 <div id="home" hidden>
-  <div id="top"><input id="friend" type="email" placeholder="বন্ধুর ইমেইল"></div>
+  <div id="top">
+    <input id="friend" type="search" placeholder="বন্ধুর মোবাইল নম্বর বা Username/ID">
+    <div id="results"></div>
+  </div>
   <div id="who" hidden><img id="pic" alt=""><span id="fname"></span></div>
   <div id="chat"></div>
   <div id="bar">
@@ -70,11 +104,12 @@ button{background:#0a7cff;color:#fff;border:0}
   </div>
 </div>
 <p id="msg"></p>
+
 <script type="module">
 import { initializeApp } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-app.js";
-import { getAuth, createUserWithEmailAndPassword, signInWithEmailAndPassword, onAuthStateChanged, signOut, sendEmailVerification }
+import { getAuth, RecaptchaVerifier, signInWithPhoneNumber, onAuthStateChanged, signOut }
   from "https://www.gstatic.com/firebasejs/10.12.2/firebase-auth.js";
-import { getFirestore, collection, addDoc, query, where, onSnapshot, serverTimestamp, doc, getDoc, setDoc }
+import { getFirestore, collection, addDoc, query, where, onSnapshot, serverTimestamp, doc, getDoc, getDocs, setDoc, orderBy, limit, increment }
   from "https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js";
 
 const CLOUD = "jopia1dr", PRESET = "Torix_Upload";
@@ -90,30 +125,44 @@ const auth = getAuth(app), db = getFirestore(app);
 const $ = id => document.getElementById(id);
 const say = t => $("msg").textContent = t;
 const fail = e => say("সমস্যা: " + (e.code || e.message));
-const run = fn => fn(auth, $("email").value.trim(), $("pass").value)
-  .then(() => say("")).catch(fail);
-const friend = () => $("friend").value.trim().toLowerCase();
-const key = () => "friend:" + auth.currentUser.email;
-const mine = () => doc(db, "profiles", auth.currentUser.email);
+
+const normPhone = raw => {
+  const s = raw.replace(/[^\d+]/g, "");
+  if (s.startsWith("+")) return s;
+  if (s.startsWith("01") && s.length === 11) return "+88" + s;
+  return s ? "+" + s : "";
+};
+const normUser = raw => raw.trim().toLowerCase().replace(/^@/, "").replace(/[^a-z0-9_]/g, "");
+
 const nodes = new Map();
-let all = [], stop, stopFriend;
+const profileCache = new Map();
+let all = [], stopMsgs, stopFriend, stopClans, stopClanMsgs, activeFriendUid = "", activeClanId = "", confirmation, verifier, searchTimer;
 
-const bottom = () => $("chat").scrollTop = $("chat").scrollHeight;
+const bottom = el => el.scrollTop = el.scrollHeight;
 
-function make(m) {
+async function getProfile(uid) {
+  if (!uid) return null;
+  if (profileCache.has(uid)) return profileCache.get(uid);
+  const s = await getDoc(doc(db, "profiles", uid));
+  const data = s.exists() ? { uid, ...s.data() } : null;
+  if (data) profileCache.set(uid, data);
+  return data;
+}
+
+function makeBubble(m, meUid) {
   const d = document.createElement("div");
-  d.className = m.from === auth.currentUser.email ? "m me" : "m";
+  d.className = m.from === meUid ? "m me" : "m";
   const safe = m.url?.startsWith("https://res.cloudinary.com/" + CLOUD + "/");
   let el;
   if (m.img?.startsWith("data:image/") || (safe && m.kind === "image")) {
     el = document.createElement("img");
-    el.onload = bottom;
+    el.onload = () => bottom($("chat"));
     el.src = m.img || m.url;
   } else if (safe && (m.kind === "video" || m.kind === "audio")) {
     el = document.createElement(m.kind);
     el.controls = true;
     el.preload = "metadata";
-    el.onloadedmetadata = bottom;
+    el.onloadedmetadata = () => bottom($("chat"));
     el.src = m.url;
   } else if (safe) {
     el = document.createElement("a");
@@ -128,38 +177,79 @@ function make(m) {
   return d;
 }
 
-function show() {
-  const me = auth.currentUser?.email, chat = $("chat");
+function showChat() {
+  const me = auth.currentUser?.uid, chat = $("chat");
+  if (!me || !activeFriendUid) { chat.replaceChildren(); return; }
   const list = all
-    .filter(m => (m.from === me && m.to === friend()) || (m.to === me && m.from === friend()))
-    .sort((a, b) => a.time.toMillis() - b.time.toMillis());
+    .filter(m => (m.from === me && m.to === activeFriendUid) || (m.to === me && m.from === activeFriendUid))
+    .sort((a, b) => (a.time?.toMillis?.() || 0) - (b.time?.toMillis?.() || 0));
   let added = false;
   list.forEach((m, i) => {
-    if (!nodes.has(m.id)) nodes.set(m.id, make(m));
+    if (!nodes.has(m.id)) nodes.set(m.id, makeBubble(m, me));
     const d = nodes.get(m.id);
-    d.lastChild.textContent = m.time.toDate().toLocaleTimeString("bn-BD", { hour: "numeric", minute: "2-digit" });
+    const t = m.time?.toDate?.();
+    d.lastChild.textContent = t ? t.toLocaleTimeString("bn-BD", { hour: "numeric", minute: "2-digit" }) : "";
     if (chat.children[i] !== d) {
       chat.insertBefore(d, chat.children[i] || null);
       added = true;
     }
   });
   while (chat.children.length > list.length) chat.lastChild.remove();
-  if (added) bottom();
+  if (added) bottom(chat);
 }
 
-function watchFriend() {
-  if (stopFriend) stopFriend();
+function watchFriend(uid) {
+  stopFriend?.();
   stopFriend = null;
+  activeFriendUid = uid || "";
   $("who").hidden = true;
-  if (!/^[^@\/\s]+@[^@\/\s]+\.[^@\/\s]+$/.test(friend())) return;
-  stopFriend = onSnapshot(doc(db, "profiles", friend()), s => {
+  showChat();
+  if (!activeFriendUid) return;
+  stopFriend = onSnapshot(doc(db, "profiles", activeFriendUid), s => {
     const p = s.data();
     $("who").hidden = !p;
     if (!p) return;
-    $("fname").textContent = p.name || "";
+    $("fname").textContent = `${p.name || p.username || p.phone || activeFriendUid}${p.username ? " (@" + p.username + ")" : ""}`;
     $("pic").hidden = !p.photo?.startsWith("data:image/");
     if (!$("pic").hidden) $("pic").src = p.photo;
   }, fail);
+}
+
+async function searchFriends() {
+  const raw = $("friend").value.trim();
+  const box = $("results");
+  box.replaceChildren();
+  if (!raw || !auth.currentUser) return;
+  const matches = new Map();
+  const phone = normPhone(raw);
+  const uname = normUser(raw);
+
+  if (phone.length >= 8) {
+    const qs = await getDocs(query(collection(db, "profiles"), where("phone", "==", phone), limit(5)));
+    qs.forEach(d => { if (d.id !== auth.currentUser.uid) matches.set(d.id, d.data()); });
+  }
+  if (uname.length >= 2) {
+    const qs = await getDocs(query(
+      collection(db, "profiles"),
+      where("usernameLower", ">=", uname),
+      where("usernameLower", "<=", uname + "\uf8ff"),
+      limit(5)
+    ));
+    qs.forEach(d => { if (d.id !== auth.currentUser.uid) matches.set(d.id, d.data()); });
+  }
+
+  matches.forEach((p, uid) => {
+    const btn = document.createElement("button");
+    btn.type = "button";
+    btn.className = "hit";
+    btn.textContent = `${p.name || "নাম নেই"} ${p.username ? "• @" + p.username : ""} ${p.phone ? "• " + p.phone : ""}`;
+    btn.onclick = () => {
+      try { localStorage.setItem("torix:lastFriend:" + auth.currentUser.uid, uid); } catch {}
+      box.replaceChildren();
+      watchFriend(uid);
+    };
+    box.append(btn);
+  });
 }
 
 async function small(file) {
@@ -170,26 +260,52 @@ async function small(file) {
   return c.toDataURL("image/jpeg", 0.7);
 }
 
-function post(extra, to) {
-  const from = auth.currentUser.email;
-  return addDoc(collection(db, "messages"), { ...extra, from, to, members: [from, to], time: serverTimestamp() })
+function post(extra, toUid) {
+  const from = auth.currentUser.uid;
+  return addDoc(collection(db, "messages"), { ...extra, from, to: toUid, members: [from, toUid], time: serverTimestamp() })
     .catch(fail);
 }
 
 function send() {
-  const text = $("text").value.trim(), to = friend();
-  if (!to) return say("আগে বন্ধুর ইমেইল লিখুন");
+  const text = $("text").value.trim();
+  if (!activeFriendUid) return say("আগে সার্চ থেকে বন্ধুকে নির্বাচন করুন");
   if (!text) return;
   say("");
   $("text").value = "";
-  post({ text }, to);
+  post({ text }, activeFriendUid);
 }
 
+$("sendOtp").onclick = async () => {
+  const phone = normPhone($("phone").value);
+  if (phone.length < 10) return say("সঠিক মোবাইল নম্বর দিন");
+  try {
+    say("OTP পাঠানো হচ্ছে...");
+    if (!verifier) verifier = new RecaptchaVerifier(auth, "recaptcha-box", { size: "invisible" });
+    confirmation = await signInWithPhoneNumber(auth, phone, verifier);
+    $("otp-area").hidden = false;
+    say("OTP পাঠানো হয়েছে");
+  } catch (e) {
+    verifier = null;
+    fail(e);
+  }
+};
+
+$("verifyOtp").onclick = async () => {
+  const code = $("otp").value.trim();
+  if (!confirmation || code.length < 4) return say("সঠিক OTP লিখুন");
+  try {
+    const cred = await confirmation.confirm(code);
+    const u = cred.user;
+    await setDoc(doc(db, "profiles", u.uid), { uid: u.uid, phone: u.phoneNumber || normPhone($("phone").value) }, { merge: true });
+    say("");
+  } catch (e) { fail(e); }
+};
+
 $("attach").onchange = async () => {
-  const file = $("attach").files[0], to = friend();
+  const file = $("attach").files[0];
   $("attach").value = "";
   if (!file) return;
-  if (!to) return say("আগে বন্ধুর ইমেইল লিখুন");
+  if (!activeFriendUid) return say("আগে বন্ধুকে নির্বাচন করুন");
   const type = file.type.split("/")[0];
   const kind = ["image", "video", "audio"].includes(type) ? type : "file";
   const max = kind === "video" ? 100 : 10;
@@ -203,68 +319,167 @@ $("attach").onchange = async () => {
     const out = await r.json();
     if (!r.ok) throw new Error(out.error?.message || "আপলোড হয়নি");
     say("");
-    await post({ url: out.secure_url, kind, name: file.name }, to);
+    await post({ url: out.secure_url, kind, name: file.name }, activeFriendUid);
   } catch (e) { fail(e); }
 };
 
-$("login").onclick = () => run(signInWithEmailAndPassword);
-$("signup").onclick = () => run(createUserWithEmailAndPassword);
 $("logout").onclick = () => signOut(auth);
 $("send").onclick = send;
 $("text").onkeydown = e => { if (e.key === "Enter" && !e.isComposing) send(); };
 $("friend").oninput = () => {
-  try { localStorage.setItem(key(), friend()); } catch {}
-  show();
-  watchFriend();
+  clearTimeout(searchTimer);
+  searchTimer = setTimeout(() => searchFriends().catch(fail), 250);
 };
+
 $("edit").onclick = () => {
-  $("profile").hidden = !$("profile").hidden;
-  $("home").hidden = !$("profile").hidden;
+  $("clans").hidden = true;
+  const open = $("profile").hidden;
+  $("profile").hidden = !open;
+  $("home").hidden = open;
 };
+
 $("save").onclick = async () => {
   try {
-    const data = { name: $("name").value.trim() };
-    if (!data.name) return say("নাম লিখুন");
+    const u = auth.currentUser;
+    const name = $("name").value.trim();
+    const username = normUser($("username").value);
+    if (!name) return say("নাম লিখুন");
+    if (!username) return say("সঠিক ইউজারনেম লিখুন");
+    const data = { uid: u.uid, phone: u.phoneNumber || "", name, username, usernameLower: username };
     if ($("file").files[0]) data.photo = await small($("file").files[0]);
-    await setDoc(mine(), data, { merge: true });
+    await setDoc(doc(db, "profiles", u.uid), data, { merge: true });
+    profileCache.set(u.uid, { ...(profileCache.get(u.uid) || {}), ...data });
     say("");
     $("edit").onclick();
   } catch (e) { fail(e); }
 };
-$("resend").onclick = () => sendEmailVerification(auth.currentUser)
-  .then(() => say("লিংক পাঠানো হয়েছে")).catch(fail);
-$("check").onclick = async () => {
+
+/* --- Public Clans (No app-side member cap) --- */
+function watchClans() {
+  stopClans?.();
+  const q = query(collection(db, "clans"), where("visibility", "==", "public"), orderBy("createdAt", "desc"), limit(50));
+  stopClans = onSnapshot(q, s => {
+    const list = $("clanList");
+    list.replaceChildren();
+    s.forEach(d => {
+      const c = d.data();
+      const card = document.createElement("div");
+      card.className = "clan-card";
+      card.innerHTML = `<div><b>${c.name || "ক্ল্যান"}</b><div style="font-size:13px;opacity:.75">${c.description || ""} • ${c.memberCount || 0} সদস্য</div></div>`;
+      const btn = document.createElement("button");
+      btn.textContent = "খুলুন";
+      btn.onclick = () => openClan(d.id, c.name || "ক্ল্যান");
+      card.append(btn);
+      list.append(card);
+    });
+  }, () => {});
+}
+
+async function openClan(clanId, title) {
+  activeClanId = clanId;
+  $("clanTitle").textContent = title;
+  $("clanRoom").hidden = false;
+  const memberRef = doc(db, "clans", clanId, "members", auth.currentUser.uid);
+  const snap = await getDoc(memberRef);
+  if (!snap.exists()) {
+    await setDoc(memberRef, { uid: auth.currentUser.uid, joinedAt: serverTimestamp() });
+    await setDoc(doc(db, "clans", clanId), { memberCount: increment(1) }, { merge: true });
+  }
+  stopClanMsgs?.();
+  const q = query(collection(db, "clans", clanId, "messages"), orderBy("time", "asc"), limit(100));
+  stopClanMsgs = onSnapshot(q, s => {
+    const box = $("clan-chat");
+    box.replaceChildren();
+    s.forEach(d => {
+      const m = d.data();
+      const div = document.createElement("div");
+      div.className = m.from === auth.currentUser.uid ? "m me" : "m";
+      const t = m.time?.toDate?.()?.toLocaleTimeString("bn-BD", { hour: "numeric", minute: "2-digit" }) || "";
+      div.innerHTML = `<small style="text-align:left;opacity:.85">${m.senderName || ""}</small><span>${(m.text || "").replace(/</g, "&lt;")}</span><small>${t}</small>`;
+      box.append(div);
+    });
+    bottom(box);
+  }, fail);
+}
+
+$("clanBtn").onclick = () => {
+  $("profile").hidden = true;
+  const open = $("clans").hidden;
+  $("clans").hidden = !open;
+  $("home").hidden = open;
+  if (open) watchClans();
+};
+$("backClans").onclick = () => { stopClanMsgs?.(); activeClanId = ""; $("clanRoom").hidden = true; };
+
+$("createClan").onclick = async () => {
+  const name = $("clanName").value.trim();
+  if (!name) return say("ক্ল্যানের নাম লিখুন");
   try {
-    await auth.currentUser.reload();
-    if (!auth.currentUser.emailVerified) return say("এখনো যাচাই হয়নি");
-    await auth.currentUser.getIdToken(true);
-    location.reload();
+    const me = auth.currentUser;
+    const prof = await getProfile(me.uid);
+    const ref = await addDoc(collection(db, "clans"), {
+      name,
+      description: $("clanDesc").value.trim(),
+      visibility: "public",
+      createdBy: me.uid,
+      memberCount: 1,
+      createdAt: serverTimestamp()
+    });
+    await setDoc(doc(db, "clans", ref.id, "members", me.uid), { uid: me.uid, joinedAt: serverTimestamp() });
+    $("clanName").value = $("clanDesc").value = "";
+    openClan(ref.id, name);
   } catch (e) { fail(e); }
 };
 
+async function sendClan() {
+  const text = $("clanText").value.trim();
+  if (!activeClanId || !text) return;
+  $("clanText").value = "";
+  const prof = await getProfile(auth.currentUser.uid);
+  await addDoc(collection(db, "clans", activeClanId, "messages"), {
+    from: auth.currentUser.uid,
+    senderName: prof?.name || prof?.username || prof?.phone || "সদস্য",
+    text,
+    time: serverTimestamp()
+  }).catch(fail);
+}
+$("clanSend").onclick = sendClan;
+$("clanText").onkeydown = e => { if (e.key === "Enter" && !e.isComposing) sendClan(); };
+
 onAuthStateChanged(auth, u => {
-  if (stop) stop();
-  stop = null; all = []; nodes.clear(); $("chat").replaceChildren(); say("");
-  const ok = !!u && u.emailVerified;
-  $("form").hidden = !!u;
-  $("verify").hidden = !u || ok;
+  stopMsgs?.(); stopClans?.(); stopClanMsgs?.();
+  stopMsgs = stopClans = stopClanMsgs = null;
+  all = []; nodes.clear(); $("chat").replaceChildren(); $("results").replaceChildren(); say("");
+  const ok = !!u;
+  $("form").hidden = ok;
   $("home").hidden = !ok;
   $("edit").hidden = !ok;
-  $("profile").hidden = true;
-  $("logout").hidden = !u;
-  $("friend").value = $("name").value = $("file").value = "";
-  if (ok) {
-    try { $("friend").value = localStorage.getItem(key()) || ""; } catch {}
-    getDoc(mine()).then(s => $("name").value = s.data()?.name || "").catch(fail);
-    stop = onSnapshot(
-      query(collection(db, "messages"), where("members", "array-contains", u.email)),
-      s => { all = s.docs.map(d => ({ id: d.id, ...d.data({ serverTimestamps: "estimate" }) })); show(); },
-      fail);
-  }
-  watchFriend();
+  $("clanBtn").hidden = !ok;
+  $("logout").hidden = !ok;
+  $("profile").hidden = $("clans").hidden = true;
+  if (!ok) { watchFriend(""); return; }
+
+  getDoc(doc(db, "profiles", u.uid)).then(s => {
+    const p = s.data() || {};
+    $("name").value = p.name || "";
+    $("username").value = p.username || "";
+    if (p.name) profileCache.set(u.uid, { uid: u.uid, ...p });
+  }).catch(fail);
+
+  try {
+    const last = localStorage.getItem("torix:lastFriend:" + u.uid);
+    if (last) watchFriend(last);
+  } catch {}
+
+  stopMsgs = onSnapshot(
+    query(collection(db, "messages"), where("members", "array-contains", u.uid)),
+    s => { all = s.docs.map(d => ({ id: d.id, ...d.data({ serverTimestamps: "estimate" }) })); showChat(); },
+    fail
+  );
 });
 </script>
-    <div id="in-box" hidden style="position:fixed;top:8px;left:8px;right:8px;background:#222;color:#fff;padding:14px;border-radius:16px;text-align:center;z-index:9">
+
+<div id="in-box" hidden style="position:fixed;top:8px;left:8px;right:8px;background:#222;color:#fff;padding:14px;border-radius:16px;text-align:center;z-index:9">
   <b id="in-name"></b>
   <div style="display:flex;gap:10px;margin-top:8px">
     <button id="in-no" style="background:#e53935">✖ কাটুন</button>
@@ -284,12 +499,9 @@ $("in-yes").onclick = () => location.href = "call.html?accept=1";
 $("in-no").onclick = () => { $("in-box").hidden = true; deleteDoc(ref).catch(() => {}); };
 
 onAuthStateChanged(getAuth(getApp()), u => {
-  stop?.();
-  stop = null;
-  clearTimeout(timer);
-  $("in-box").hidden = true;
-  if (!u?.emailVerified) return;
-  ref = doc(db, "calls", u.email);
+  stop?.(); clearTimeout(timer); $("in-box").hidden = true;
+  if (!u) return;
+  ref = doc(db, "calls", u.uid);
   stop = onSnapshot(ref, s => {
     clearTimeout(timer);
     const d = s.data({ serverTimestamps: "estimate" });
@@ -305,43 +517,47 @@ onAuthStateChanged(getAuth(getApp()), u => {
   });
 });
 </script>
-    <script type="module">
+
+<script type="module">
 import { getApp } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-app.js";
 import { getAuth, onAuthStateChanged } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-auth.js";
 import { getFirestore, collection, query, where, onSnapshot, doc, getDoc } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js";
 
 const db = getFirestore(getApp());
-const input = document.getElementById("friend");
+const topBox = document.getElementById("top");
 const row = document.createElement("div");
-row.style.cssText = "display:flex;gap:8px;overflow-x:auto";
-document.getElementById("top").append(row);
-const names = {};
+row.style.cssText = "display:flex;gap:8px;overflow-x:auto;margin-top:6px";
+topBox.append(row);
 let stop;
 
 onAuthStateChanged(getAuth(getApp()), u => {
-  stop?.();
-  stop = null;
-  row.replaceChildren();
-  if (!u?.emailVerified) return;
-  const q = query(collection(db, "messages"), where("members", "array-contains", u.email));
+  stop?.(); row.replaceChildren();
+  if (!u) return;
+  const q = query(collection(db, "messages"), where("members", "array-contains", u.uid));
   stop = onSnapshot(q, s => {
     const list = s.docs.map(d => d.data({ serverTimestamps: "estimate" }))
-      .sort((a, b) => b.time.toMillis() - a.time.toMillis())
-      .map(m => m.from === u.email ? m.to : m.from);
-    row.replaceChildren(...[...new Set(list)].map(email => {
+      .sort((a, b) => (b.time?.toMillis?.() || 0) - (a.time?.toMillis?.() || 0))
+      .map(m => m.from === u.uid ? m.to : m.from)
+      .filter(Boolean);
+    row.replaceChildren(...[...new Set(list)].map(uid => {
       const b = document.createElement("button");
       b.style.cssText = "width:auto;flex-shrink:0;padding:8px 14px";
-      b.textContent = email.split("@")[0];
+      b.textContent = uid.slice(0, 6);
       b.onclick = () => {
-        input.value = email;
-        input.dispatchEvent(new Event("input"));
+        try { localStorage.setItem("torix:lastFriend:" + u.uid, uid); } catch {}
+        document.getElementById("friend").dispatchEvent(new CustomEvent("pickUid", { detail: uid }));
       };
-      names[email] ??= getDoc(doc(db, "profiles", email)).then(p => p.data()?.name).catch(() => null);
-      names[email].then(n => { if (n) b.textContent = n; });
+      getDoc(doc(db, "profiles", uid)).then(p => {
+        const n = p.data()?.name || p.data()?.username || p.data()?.phone;
+        if (n) b.textContent = n;
+      }).catch(() => {});
       return b;
     }));
   });
 });
-    </script>
+document.getElementById("friend").addEventListener("pickUid", e => {
+  watchFriend(e.detail);
+});
+</script>
 </body>
 </html>
